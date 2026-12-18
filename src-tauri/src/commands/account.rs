@@ -88,10 +88,43 @@ pub async fn update_account_impl(
     Ok(account)
 }
 pub async fn delete_account_impl(db: &SqlitePool, id: i64) -> AppResult<()> {
+    let mut tx = db.begin().await?;
+
+    // Eliminar primero las relaciones que bloquean el borrado por claves
+    // foráneas (transactions y transaction_concepts no tienen ON DELETE CASCADE
+    // sobre account_id / concept_id).
+    sqlx::query(
+        "DELETE FROM transaction_concepts
+         WHERE transaction_id IN (
+             SELECT id FROM transactions WHERE account_id = ? OR related_account_id = ?
+         )
+         OR concept_id IN (SELECT id FROM concepts WHERE account_id = ?)",
+    )
+    .bind(id)
+    .bind(id)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "DELETE FROM transactions WHERE account_id = ? OR related_account_id = ?",
+    )
+    .bind(id)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query("DELETE FROM concepts WHERE account_id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+
     sqlx::query("DELETE FROM accounts WHERE id = ?")
         .bind(id)
-        .execute(db)
+        .execute(&mut *tx)
         .await?;
+
+    tx.commit().await?;
     Ok(())
 }
 #[tauri::command]

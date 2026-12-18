@@ -14,6 +14,18 @@
     let comment = $state("");
     let color = $state("#a1a1aa");
 
+    // El menú desplegable que contiene este componente tiene backdrop-blur,
+    // lo que convierte al menú en el bloque contenedor de los elementos
+    // `fixed` y encoge el modal a su ancho. Movemos el modal al body.
+    function portal(node: HTMLElement) {
+        document.body.appendChild(node);
+        return {
+            destroy() {
+                node.remove();
+            },
+        };
+    }
+
     function menu() {
         isOpen = !isOpen;
         if (isOpen) {
@@ -69,7 +81,7 @@
     Editar tesorería
 </button>
 {#if isOpen}
-    <div class="modal-backdrop">
+    <div class="modal-backdrop" use:portal>
         <div class="modal-panel max-w-xl">
             <div
                 class="flex items-center justify-between border-b border-zinc-800 pb-3"

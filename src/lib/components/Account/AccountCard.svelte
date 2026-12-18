@@ -52,9 +52,12 @@
     }
 </script>
 
-<div class="card group relative flex flex-col overflow-hidden">
+<div
+    class="card group relative flex flex-col"
+    class:z-30={showMenu}
+>
     <div
-        class="absolute inset-x-0 top-0 h-1 opacity-90"
+        class="absolute inset-x-0 top-0 h-1 rounded-t-xl opacity-90"
         style:background-color={account.color}
     ></div>
 

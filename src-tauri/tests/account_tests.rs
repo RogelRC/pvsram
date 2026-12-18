@@ -133,6 +133,68 @@ async fn test_delete_account() {
     assert_eq!(accounts.len(), 0);
 }
 #[tokio::test]
+async fn test_delete_account_with_transactions_and_concepts() {
+    let db = setup_db().await;
+    let a = create_account_impl(
+        &db,
+        "ACC-001".to_string(),
+        "Cuenta A".to_string(),
+        None,
+        "Rogel".to_string(),
+        Some("USD".to_string()),
+        None,
+    )
+    .await
+    .unwrap();
+    let b = create_account_impl(
+        &db,
+        "ACC-002".to_string(),
+        "Cuenta B".to_string(),
+        None,
+        "Rogel".to_string(),
+        Some("USD".to_string()),
+        None,
+    )
+    .await
+    .unwrap();
+    let concept_id: i64 = sqlx::query_scalar(
+        "INSERT INTO concepts (account_id, type, name) VALUES (?, 'transfer', 'Prueba') RETURNING id",
+    )
+    .bind(a.id)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    let tx_id: i64 = sqlx::query_scalar(
+        "INSERT INTO transactions (type, account_id, related_account_id, amount)
+         VALUES ('transfer', ?, ?, 10) RETURNING id",
+    )
+    .bind(a.id)
+    .bind(b.id)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO transaction_concepts (transaction_id, concept_id) VALUES (?, ?)")
+        .bind(tx_id)
+        .bind(concept_id)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    delete_account_impl(&db, a.id)
+        .await
+        .expect("delete_account failed");
+
+    let accounts = list_accounts_impl(&db).await.unwrap();
+    assert_eq!(accounts.len(), 1);
+    assert_eq!(accounts[0].id, b.id);
+    let remaining_tx: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM transactions")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(remaining_tx, 0);
+}
+
+#[tokio::test]
 async fn test_create_account_duplicate_number_fails() {
     let db = setup_db().await;
     create_account_impl(
